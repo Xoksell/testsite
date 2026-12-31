@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design 2 - Tickets</title>
+  <style>
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+      color: #17322e;
+      background: #dfeae6;
+      line-height: 1.35;
+    }
+    .top {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 22px 24px 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 14px;
+      color: #3f5f59;
+    }
+    .top b { color: #17322e; }
+    .top span { overflow-wrap: anywhere; }
+    .layout {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 36px 24px 90px;
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      gap: 56px;
+      align-items: start;
+    }
+
+    /* Progress circle: one segment per required concert */
+    .progress { position: sticky; top: 36px; text-align: center; }
+    .ring { position: relative; width: 260px; max-width: 100%; margin: 0 auto; }
+    .ring svg { display: block; width: 100%; transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke-width: 18; }
+    .ring .slot { stroke: #bcd2cb; }
+    .ring .fill { stroke: #0f6b5c; opacity: 0; transition: opacity .35s ease-out; }
+    .ring .fill.on { opacity: 1; }
+    .number { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .number b { font-size: 78px; line-height: 1; }
+    .number span { margin-top: 4px; font-size: 16px; color: #3f5f59; }
+    .progress h1 { margin: 22px 0 0; font-size: 26px; line-height: 1.2; }
+    .progress p { margin: 6px 0 0; color: #3f5f59; }
+    .scroll-cue { display: none; }
+
+    /* Tickets */
+    h2 { margin: 0 0 14px; font-size: 20px; }
+    .tickets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
+    .ticket { min-height: 142px; display: flex; flex-direction: column; border-radius: 8px; background: #fff; overflow: hidden; }
+    .stub { position: relative; padding: 7px 12px; display: flex; justify-content: space-between; align-items: baseline; background: #0f6b5c; color: #fff; }
+    .stub b { font-size: 15px; }
+    .stub span { font-size: 13px; }
+    .stub::before, .stub::after {
+      content: ''; position: absolute; bottom: -5px; width: 10px; height: 10px; border-radius: 50%; background: #dfeae6;
+    }
+    .stub::before { left: -5px; }
+    .stub::after { right: -5px; }
+    .info { flex: 1; padding: 11px 12px 10px; display: flex; flex-direction: column; }
+    .info h3 { margin: 0 0 2px; font-size: 15px; line-height: 1.25; }
+    .info p { margin: 0; font-size: 13px; color: #3f5f59; }
+    .info p:last-child { margin-top: auto; padding-top: 8px; }
+    .extra .stub { background: #a34a1f; }
+    .open { align-items: center; justify-content: center; border: 2px dashed #7fa39b; background: transparent; color: #3f5f59; }
+    .open b { font-size: 22px; }
+    .open span { font-size: 13px; }
+
+    @media (max-width: 1000px) {
+      .layout { grid-template-columns: 220px 1fr; gap: 32px; }
+      .number b { font-size: 62px; }
+      .progress h1 { font-size: 22px; }
+      .tickets { grid-template-columns: repeat(2, 1fr); }
+      .ticket { min-height: 124px; }
+    }
+
+    /* Phone: the circle fills the first screen, tickets come in on scroll */
+    @media (max-width: 720px) {
+      .top { padding: 16px 16px 0; }
+      .layout { display: block; padding: 0 16px 90px; }
+      .progress {
+        position: static;
+        min-height: calc(100vh - 110px);
+        min-height: calc(100svh - 110px);
+        padding: 20px 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .ring { width: min(280px, 74vw); }
+      .number b { font-size: 84px; }
+      .progress h1 { font-size: 27px; }
+      .scroll-cue {
+        display: flex; flex-direction: column; align-items: center; gap: 8px;
+        margin-top: 32px; padding: 10px 16px; color: #0f6b5c; font-weight: 700; text-decoration: none;
+      }
+      .scroll-cue::after {
+        content: ''; width: 11px; height: 11px; border: solid #0f6b5c; border-width: 0 3px 3px 0; transform: rotate(45deg);
+      }
+      #tickets-section { scroll-margin-top: 16px; }
+      .tickets { gap: 10px; }
+      .open { min-height: 84px; }
+    }
+    @media (max-width: 720px) and (prefers-reduced-motion: no-preference) {
+      .ticket { opacity: 0; transform: translateY(36px); transition: opacity .5s ease-out, transform .5s ease-out; }
+      .ticket:nth-child(even) { transition-delay: .09s; }
+      .ticket.in { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .ring .fill { transition: none; }
+    }
+
+    /* Demo switch only: not part of the design */
+    .demo {
+      position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 6px; padding: 8px 12px;
+      background: #222; color: #fff; border-radius: 8px; font: 13px 'Segoe UI', sans-serif; white-space: nowrap;
+    }
+    .demo button { padding: 6px 11px; border: 0; border-radius: 5px; background: #444; color: #fff; font: inherit; cursor: pointer; }
+    .demo button[aria-pressed="true"] { background: #fff; color: #222; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <b>Concert Attendance</b>
+    <span>student@byui.edu</span>
+  </header>
+
+  <main class="layout">
+    <section class="progress">
+      <div class="ring" id="ring" role="img">
+        <svg viewBox="0 0 220 220" id="segments"></svg>
+        <div class="number"><b id="count"></b><span id="unit"></span></div>
+      </div>
+      <h1 id="title"></h1>
+      <p id="summary"></p>
+      <a class="scroll-cue" href="#tickets-section">See your concerts</a>
+    </section>
+
+    <section id="tickets-section">
+      <h2>Your concerts</h2>
+      <ol class="tickets" id="tickets"></ol>
+    </section>
+  </main>
+
+  <div class="demo" id="demo">Demo:</div>
+
+  <script>
+    // Made-up sample data. In the real app this comes from searchMyEvents().
+    const REQUIRED = 8;
+    const EVENTS = [
+      ['2026-09-18', 'Faculty Piano Recital', 'Piano', 'In person', 'Anna Example'],
+      ['2026-09-25', 'Symphony Orchestra Opening Night', 'Strings', 'In person', 'Symphony Orchestra'],
+      ['2026-10-03', 'Jazz Combo Evening', 'Jazz', 'In person', 'Campus Jazz Combo'],
+      ['2026-10-14', 'Student Voice Recital', 'Voice', 'Livestream', 'Mark Sample'],
+      ['2026-10-23', 'Percussion Ensemble', 'Percussion', 'In person', 'Percussion Ensemble'],
+      ['2026-11-05', 'Chamber Winds', 'Woodwinds', 'In person', 'Chamber Winds'],
+      ['2026-11-13', 'Guitar Studio Night', 'Guitar', 'In person', 'Guitar Studio'],
+      ['2026-11-20', 'Fall Choir Concert', 'Voice', 'In person', 'Concert Choir'],
+      ['2026-12-04', 'Brass Quintet', 'Brass', 'Livestream', 'Brass Quintet'],
+      ['2026-12-11', 'Holiday Concert', 'Strings', 'In person', 'Combined Ensembles']
+    ];
+
+    const $ = id => document.getElementById(id);
+    function el(tag, text, cls) {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    }
+    const formatDate = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const plural = n => `${n} concert${n === 1 ? '' : 's'}`;
+
+    // Circle: a pale slot and a green fill for each required concert.
+    function segment(cls, i) {
+      const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      const attrs = {
+        class: cls, cx: 110, cy: 110, r: 98, pathLength: REQUIRED,
+        'stroke-dasharray': `0.93 ${REQUIRED - 0.93}`, 'stroke-dashoffset': -(i + 0.035)
+      };
+      Object.entries(attrs).forEach(([k, v]) => c.setAttribute(k, v));
+      $('segments').append(c);
+      return c;
+    }
+    for (let i = 0; i < REQUIRED; i++) segment('slot', i);
+    const fills = Array.from({ length: REQUIRED }, (_, i) => {
+      const c = segment('fill', i);
+      c.style.transitionDelay = `${i * 90}ms`;
+      return c;
+    });
+    $('segments').getBoundingClientRect(); // Lets the first fill animate.
+
+    // Scroll with code: "#" links are unreliable inside the Apps Script iframe.
+    document.querySelector('.scroll-cue').onclick = e => {
+      e.preventDefault();
+      $('tickets-section').scrollIntoView();
+    };
+
+    // Phone: a ticket slides in when it reaches the screen.
+    const observer = new IntersectionObserver(entries => {
+      entries.filter(e => e.isIntersecting).forEach(e => {
+        e.target.classList.add('in');
+        observer.unobserve(e.target);
+      });
+    }, { threshold: 0.15 });
+
+    function render(count) {
+      const left = REQUIRED - count;
+      fills.forEach((c, i) => c.classList.toggle('on', i < count));
+      $('ring').setAttribute('aria-label', `${count} of ${REQUIRED} required concerts attended`);
+      $('count').textContent = count;
+      $('unit').textContent = left < 0 ? 'concerts' : `of ${REQUIRED} concerts`;
+      $('title').textContent = left > 0 ? `${left} more to go` : 'Requirement met';
+      $('summary').textContent = left > 0
+        ? `Attend ${plural(REQUIRED)} to meet the requirement.`
+        : left < 0
+          ? `Plus ${-left} extra ${-left === 1 ? 'concert' : 'concerts'}.`
+          : `You attended all ${plural(REQUIRED)}.`;
+
+      observer.disconnect();
+      $('tickets').innerHTML = '';
+      for (let i = 0; i < Math.max(REQUIRED, count); i++) {
+        const isExtra = i >= REQUIRED;
+        const ticket = el('li', '', 'ticket' + (i >= count ? ' open' : isExtra ? ' extra' : ''));
+        if (i >= count) {
+          ticket.append(el('b', String(i + 1)), el('span', 'Not attended yet'));
+        } else {
+          const [date, name, studio, format, performer] = EVENTS[i];
+          const stub = el('div', '', 'stub'), info = el('div', '', 'info');
+          stub.append(el('b', formatDate(date)), el('span', isExtra ? 'Extra' : `${i + 1} of ${REQUIRED}`));
+          info.append(el('h3', name), el('p', performer), el('p', `${studio}, ${format.toLowerCase()}`));
+          ticket.append(stub, info);
+        }
+        $('tickets').append(ticket);
+        observer.observe(ticket);
+      }
+      document.querySelectorAll('.demo button').forEach(b => b.setAttribute('aria-pressed', b.textContent === String(count)));
+    }
+
+    [0, 5, 8, 10].forEach(n => {
+      const b = el('button', String(n));
+      b.onclick = () => render(n);
+      $('demo').append(b);
+    });
+    render(5);
+  </script>
+</body>
+</html>
