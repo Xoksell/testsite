@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Design 2 - Tickets (professors)</title>
+  <style>
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; color: #17322e; background: #dfeae6; line-height: 1.4; }
+    button, select, input { font: inherit; color: inherit; }
+    main { max-width: 1080px; margin: 0 auto; padding: 32px 24px 60px; }
+    .user { margin: 0 0 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 14px; color: #3f5f59; }
+
+    .tabs { position: relative; display: inline-grid; grid-template-columns: 144px 144px; border-radius: 10px 10px 0 0; overflow: hidden; background: #c4d8d2; }
+    /* Green background that slides to the selected tab */
+    .tabs::before { content: ''; position: absolute; inset: 0 50% 0 0; background: #0f6b5c; transition: transform .18s ease-out; }
+    .tabs.second::before { transform: translateX(100%); }
+    .tabs button { position: relative; padding: 11px 8px; border: 0; background: none; cursor: pointer; transition: color .18s, background-color .12s; }
+    .tabs button[aria-pressed="true"] { color: #fff; font-weight: 700; }
+    form { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 20px; border-radius: 0 10px 10px 10px; background: #fff; }
+    form label:first-child { font-weight: 700; }
+    form { animation: appear .18s ease-out; }
+    select, input[type="email"] { min-width: 230px; padding: 10px 12px; border: 2px solid #7fa39b; border-radius: 8px; background: #fff; transition: border-color .12s; }
+    input[type="email"] { width: 290px; }
+    .check { display: flex; align-items: center; gap: 8px; margin-left: 12px; cursor: pointer; transition: color .12s; }
+    .check input { width: 17px; height: 17px; margin: 0; accent-color: #0f6b5c; cursor: pointer; }
+    form button { min-width: 124px; padding: 11px 22px; border: 0; border-radius: 8px; background: #0f6b5c; color: #fff; font-weight: 700; cursor: pointer; transition: background-color .12s, transform .08s; }
+    form button:active { transform: scale(.97); }
+    form button:disabled { background: #5d8a81; cursor: progress; transform: none; }
+
+    /* Highlight under the mouse, and a clear outline for the keyboard */
+    @media (hover: hover) {
+      .tabs button[aria-pressed="false"]:hover { background: #b0cac2; }
+      select:hover, input[type="email"]:hover { border-color: #0f6b5c; }
+      .check:hover { color: #0f6b5c; }
+      form button:not(:disabled):hover { background: #0a5145; }
+      .details:hover { background: #e6f0ed; }
+    }
+    :focus-visible { outline: 3px solid #1a73b5; outline-offset: 2px; }
+    select:focus-visible, input[type="email"]:focus-visible { border-color: #0f6b5c; outline: 2px solid #0f6b5c; outline-offset: 0; }
+    .tabs button:focus-visible { outline-offset: -4px; outline-color: #fff; box-shadow: inset 0 0 0 4px #1a73b5; }
+
+    @keyframes appear { from { opacity: 0; } }
+    @keyframes pulse { 50% { opacity: .5; } }
+    @keyframes spin { to { transform: rotate(1turn); } }
+
+    /* Loading: a clear text plus pale card shapes */
+    .loading #summary::before {
+      content: ''; display: inline-block; width: 20px; height: 20px; margin-right: 12px; vertical-align: -2px;
+      border: 4px solid #b0cac2; border-top-color: #0f6b5c; border-radius: 50%; animation: spin .8s linear infinite;
+    }
+    .loading #legend { visibility: hidden; }
+    .skeleton { animation: pulse 1.2s ease-in-out infinite; }
+    .skeleton i { display: block; border-radius: 6px; background: #dfeae6; }
+    .skeleton .line { width: 180px; height: 20px; margin-bottom: 8px; }
+    .skeleton .line.short { width: 130px; height: 14px; }
+    .skeleton .tickets i { height: 66px; }
+    .skeleton .circle { width: 50px; height: 50px; border-radius: 50%; }
+
+    h1 { margin: 34px 0 0; font-size: 28px; line-height: 1.2; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 10px 0 0; font-size: 14px; color: #3f5f59; }
+    .legend i { display: inline-block; width: 18px; height: 12px; margin-right: 7px; border-radius: 3px; vertical-align: -1px; }
+    .legend i.own { background: #0f6b5c; }
+    .legend i.other { background: linear-gradient(90deg, #1a73b5 50%, #1b3f73 50%); }
+    .legend i.none { border: 2px dashed #7fa39b; }
+
+    .student { margin-top: 18px; padding: 20px; border-radius: 10px; background: #fff; animation: appear .18s ease-out; }
+    .student.skeleton { animation: pulse 1.2s ease-in-out infinite; }
+    .head { display: flex; justify-content: space-between; gap: 16px; }
+    .head h2 { margin: 0; font-size: 20px; }
+    .head p { margin: 0; font-size: 14px; color: #3f5f59; overflow-wrap: anywhere; }
+    .status { font-weight: 700; color: #a02f2f; white-space: nowrap; }
+    .status.met { color: #0f6b5c; }
+    .tickets { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; margin: 16px 0; padding: 0; list-style: none; }
+    .tickets li { position: relative; min-height: 66px; padding: 10px 6px; border-radius: 6px; text-align: center; font-size: 14px; color: #fff; }
+    .tickets b { display: block; font-size: 15px; }
+    .tickets .none { display: flex; align-items: center; justify-content: center; border: 2px dashed #7fa39b; color: #3f5f59; }
+    /* Ticket notches */
+    .tickets .used::before, .tickets .used::after {
+      content: ''; position: absolute; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #fff;
+    }
+    .tickets li::before { left: -5px; }
+    .tickets li::after { right: -5px; }
+    .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+    /* Small circle: one segment per concert, coloured by professor */
+    .totals { display: flex; align-items: center; gap: 14px; }
+    .ring { position: relative; flex: none; width: 50px; height: 50px; }
+    .ring svg { display: block; transform: rotate(-90deg); }
+    .ring circle { fill: none; stroke: #d3e1dc; stroke-width: 6; }
+    .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+    .names { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+    .dot { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 50%; }
+    .dot.empty { border: 2px solid #7fa39b; }
+    .names .needed { color: #3f5f59; }
+    /* Plays only for the student whose concerts were just opened */
+    .ring.play .fill { animation: appear .2s ease-out both; animation-delay: calc(var(--i) * 40ms); }
+    .details { margin: -6px -10px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: #0f6b5c; text-decoration: underline; cursor: pointer; transition: background-color .12s; }
+    .details::after {
+      content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 3px 3px 10px;
+      border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s ease-out;
+    }
+    .details[aria-expanded="true"]::after { transform: translateY(4px) rotate(225deg); }
+
+    /* Concert list that opens smoothly and pushes the next cards down */
+    .drawer { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows .22s ease-out, visibility 0s .22s; }
+    .drawer > div { min-height: 0; overflow: hidden; }
+    .drawer.open { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows .22s ease-out; }
+    .drawer.open tbody tr { animation: appear .2s ease-out both; animation-delay: calc(60ms + var(--i) * 25ms); }
+
+    .concerts { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 15px; }
+    .concerts th { padding: 8px 10px; text-align: left; font-size: 14px; color: #3f5f59; border-bottom: 2px solid #c4d8d2; }
+    .concerts td { padding: 9px 10px; border-bottom: 1px solid #dfeae6; }
+    .concerts td:first-child, .concerts td:last-child { white-space: nowrap; }
+    .is-other td:last-child { font-weight: 700; }
+
+    @media (max-width: 760px) {
+      main { padding: 20px 16px 48px; }
+      form { flex-direction: column; align-items: stretch; border-radius: 0 0 10px 10px; }
+      .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+      input[type="email"] { width: auto; }
+      .check { margin-left: 0; }
+      h1 { font-size: 23px; }
+      .student { padding: 16px; }
+      .tickets { grid-template-columns: repeat(4, 1fr); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="user"><span>Concert Attendance, Faculty</span><span>professor@byui.edu</span></p>
+    <div class="tabs" id="tabs">
+      <button type="button" id="tabProf">By professor</button>
+      <button type="button" id="tabStudent">By student</button>
+    </div>
+    <form id="profForm">
+      <label for="prof">Professor</label>
+      <select id="prof"></select>
+      <label class="check"><input type="checkbox" id="openOnly"> Only students who still need concerts</label>
+    </form>
+    <form id="studentForm" hidden>
+      <label for="query">Student email</label>
+      <input type="email" id="query" placeholder="emma.sample@byui.edu" autocomplete="off" required>
+      <button type="submit" id="searchBtn">Search</button>
+    </form>
+    <h1 id="summary" aria-live="polite"></h1>
+    <p class="legend" id="legend">
+      <span><i class="own"></i><span id="ownLabel"></span></span>
+      <span><i class="other"></i>With other professors</span>
+      <span><i class="none"></i>Still needed</span>
+    </p>
+    <div id="list"></div>
+  </main>
+
+  <script>
+    // Green = selected professor, blue shades = other professors.
+    const OWN_COLOR = '#0f6b5c';
+    const OTHER_COLORS = ['#1a73b5', '#1b3f73', '#6a5bc2'];
+
+    // Example: [{ name: 'Miller', count: 5, color: green }, { name: 'Bennett', count: 1, color: blue }]
+    function groupsFor(s, prof) {
+      const groups = [...s.others].sort((a, b) => b[1] - a[1]);
+      if (prof) groups.unshift([prof, s.own]);
+      return groups.map(([name, count], i) => ({
+        name, count,
+        color: i === 0 ? OWN_COLOR : OTHER_COLORS[(i - 1) % OTHER_COLORS.length]
+      }));
+    }
+
+    function dot(color) {
+      const node = el('span', '', color ? 'dot' : 'dot empty');
+      if (color) node.style.background = color;
+      return node;
+    }
+
+    // Small circle with "6/8" inside. Empty segments are concerts still needed.
+    function ring(s, groups) {
+      const size = Math.max(REQUIRED, s.total);
+      const colors = groups.flatMap(g => Array(g.count).fill(g.color));
+      const wrap = el('div', '', 'ring');
+      wrap.setAttribute('role', 'img');
+      wrap.setAttribute('aria-label', `${s.total} of ${REQUIRED} required concerts`);
+      wrap.innerHTML = '<svg viewBox="0 0 50 50"></svg>';
+      const segment = (i, color) => {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        const attrs = { cx: 25, cy: 25, r: 21, pathLength: size, 'stroke-dasharray': `0.88 ${size - 0.88}`, 'stroke-dashoffset': -(i + 0.06) };
+        Object.entries(attrs).forEach(([k, v]) => c.setAttribute(k, v));
+        if (color) {
+          c.setAttribute('class', 'fill');
+          c.style.stroke = color;
+          c.style.setProperty('--i', i);
+        }
+        wrap.firstChild.append(c);
+      };
+      for (let i = 0; i < size; i++) segment(i);
+      colors.forEach((color, i) => segment(i, color));
+      wrap.append(el('b', `${s.total}/${REQUIRED}`));
+      return wrap;
+    }
+
+    function totals(s, groups) {
+      const wrap = el('div', '', 'totals'), names = el('ul', '', 'names');
+      groups.forEach(g => {
+        const li = el('li');
+        li.append(dot(g.color), `${g.name} `, el('b', String(g.count)));
+        names.append(li);
+      });
+      if (!s.met) {
+        const li = el('li', '', 'needed');
+        li.append(dot(), 'Still needed ', el('b', String(REQUIRED - s.total)));
+        names.append(li);
+      }
+      wrap.append(ring(s, groups), names);
+      return wrap;
+    }
+
+    // Card view: every concert is a small ticket with the professor's name.
+    function renderList(list, prof) {
+      const wrap = document.createDocumentFragment();
+      list.forEach(student => {
+        const s = statsFor(student, prof);
+        const card = el('section', '', 'student'), head = el('div', '', 'head'), who = el('div');
+        who.append(el('h2', student.name), el('p', student.email));
+        head.append(who, el('div', s.status, 'status' + (s.met ? ' met' : '')));
+
+        // Same order as the circle: selected professor first, then the others.
+        const groups = groupsFor(s, prof);
+        const place = c => groups.findIndex(g => g.name === c.prof);
+        const colorOf = c => groups[place(c)].color;
+        const ordered = [...student.concerts].sort((a, b) => place(a) - place(b));
+        const tickets = el('ol', '', 'tickets');
+        for (let i = 0; i < Math.max(REQUIRED, s.total); i++) {
+          const c = ordered[i];
+          const li = el('li', c ? '' : String(i + 1), c ? 'used' : 'none');
+          if (c) {
+            li.style.background = colorOf(c);
+            li.append(el('b', c.prof), formatDate(c.date));
+          }
+          tickets.append(li);
+        }
+
+        const drawer = el('div', '', 'drawer'), inner = el('div'), foot = el('div', '', 'foot');
+        inner.append(concertTable(student, prof, colorOf));
+        drawer.append(inner);
+        const sums = totals(s, groups);
+        foot.append(sums, detailsButton(drawer, student, sums.querySelector('.ring')));
+        card.append(head, tickets, foot, drawer);
+        wrap.append(card);
+      });
+      return wrap;
+    }
+
+    // Made-up sample data. In the real app this comes from Code.js.
+    const REQUIRED = 8;
+    const PROFESSORS = { M: 'Miller', C: 'Carter', B: 'Bennett' };
+    const EVENTS = [
+      ['2026-09-18', 'Faculty Piano Recital'],
+      ['2026-09-25', 'Symphony Orchestra Opening Night'],
+      ['2026-10-03', 'Jazz Combo Evening'],
+      ['2026-10-14', 'Student Voice Recital'],
+      ['2026-10-23', 'Percussion Ensemble'],
+      ['2026-11-05', 'Chamber Winds'],
+      ['2026-11-13', 'Guitar Studio Night'],
+      ['2026-11-20', 'Fall Choir Concert'],
+      ['2026-12-04', 'Brass Quintet'],
+      ['2026-12-11', 'Holiday Concert']
+    ];
+    // Each letter is one concert and the professor chosen in the form.
+    const STUDENTS = [
+      ['Emma Sample', 'emma.sample@byui.edu', 'MMMCMMMM'],
+      ['Olivia Test', 'olivia.test@byui.edu', 'MMMMMMMM'],
+      ['Liam Example', 'liam.example@byui.edu', 'MMBMMM'],
+      ['Noah Demo', 'noah.demo@byui.edu', 'CMCMCBMCB'],
+      ['Ava Placeholder', 'ava.placeholder@byui.edu', 'MM'],
+      ['Lucas Mock', 'lucas.mock@byui.edu', 'CCCBCCC']
+    ].map(([name, email, plan]) => ({
+      name, email,
+      concerts: [...plan].map((p, i) => ({ date: EVENTS[i][0], title: EVENTS[i][1], prof: PROFESSORS[p] }))
+    }));
+
+    const $ = id => document.getElementById(id);
+    function el(tag, text, cls) {
+      const node = document.createElement(tag);
+      if (text) node.textContent = text;
+      if (cls) node.className = cls;
+      return node;
+    }
+    const formatDate = d => new Date(d + 'T12:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+    // own = concerts with the selected professor, other = all the rest.
+    function statsFor(student, prof) {
+      const byProf = {};
+      student.concerts.forEach(c => { byProf[c.prof] = (byProf[c.prof] || 0) + 1; });
+      const total = student.concerts.length;
+      const own = prof ? (byProf[prof] || 0) : total;
+      return {
+        total, own,
+        other: total - own,
+        others: Object.entries(byProf).filter(([p]) => p !== prof),
+        met: total >= REQUIRED,
+        status: total >= REQUIRED ? 'Fulfilled' : `${REQUIRED - total} more needed`
+      };
+    }
+
+    function concertTable(student, prof, colorOf) {
+      const table = el('table', '', 'concerts'), head = el('tr'), body = el('tbody'), thead = el('thead');
+      ['Date', 'Concert', 'Professor'].forEach(h => head.append(el('th', h)));
+      thead.append(head);
+      student.concerts.forEach((c, i) => {
+        const tr = el('tr', '', prof && c.prof !== prof ? 'is-other' : '');
+        tr.style.setProperty('--i', i);
+        const who = el('td');
+        who.append(dot(colorOf(c)), c.prof);
+        tr.append(el('td', formatDate(c.date)), el('td', c.title), who);
+        body.append(tr);
+      });
+      table.append(thead, body);
+      return table;
+    }
+
+    function detailsButton(drawer, student, ringNode) {
+      const button = el('button', '', 'details');
+      button.type = 'button';
+      const update = open => {
+        button.textContent = open ? 'Hide concerts' : 'Show concerts';
+        button.setAttribute('aria-label', `${button.textContent} for ${student.name}`);
+        button.setAttribute('aria-expanded', String(open));
+        ringNode.classList.toggle('play', open);
+      };
+      button.onclick = () => update(drawer.classList.toggle('open'));
+      update(false);
+      return button;
+    }
+
+    // DEMO ONLY: a pretend server delay, so the loading state is visible.
+    // In the real app google.script.run takes its own time instead.
+    const DEMO_DELAY = 1000;
+    let lastRequest = 0;
+
+    function setLoading(on) {
+      document.querySelector('main').classList.toggle('loading', on);
+      $('list').setAttribute('aria-busy', String(on));
+      $('searchBtn').disabled = on;
+      $('searchBtn').textContent = on ? 'Searching…' : 'Search';
+    }
+
+    function skeleton(cards) {
+      const wrap = document.createDocumentFragment();
+      for (let n = 0; n < cards; n++) {
+        const card = el('div', '', 'student skeleton'), tickets = el('div', '', 'tickets');
+        card.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < REQUIRED; i++) tickets.append(el('i'));
+        card.append(el('i', '', 'line'), el('i', '', 'line short'), tickets, el('i', '', 'circle'));
+        wrap.append(card);
+      }
+      return wrap;
+    }
+
+    // Shows the loading state, then calls show(). An older request never overwrites a newer one.
+    function load(text, cards, show) {
+      const request = ++lastRequest;
+      setLoading(true);
+      $('summary').textContent = text;
+      $('list').replaceChildren(skeleton(cards));
+      setTimeout(() => {
+        if (request !== lastRequest) return;
+        setLoading(false);
+        show();
+      }, DEMO_DELAY);
+    }
+    const loadProfessor = () => load(`Loading students for ${$('prof').value}…`, 3, showProfessor);
+
+    function showProfessor() {
+      const prof = $('prof').value;
+      const all = STUDENTS.filter(s => s.concerts.some(c => c.prof === prof));
+      const met = all.filter(s => statsFor(s, prof).met).length;
+      const list = all
+        .filter(s => !$('openOnly').checked || !statsFor(s, prof).met)
+        .sort((a, b) => statsFor(b, prof).own - statsFor(a, prof).own);
+      $('summary').textContent = `${met} of ${all.length} students fulfilled the requirement`;
+      $('ownLabel').textContent = `With ${prof}`;
+      $('legend').hidden = false;
+      $('list').replaceChildren(list.length ? renderList(list, prof) : el('p', 'Everyone here has fulfilled the requirement.'));
+    }
+
+    // Search by the full email only, same as the current site.
+    function showStudent(email) {
+      const list = STUDENTS.filter(s => s.email === email);
+      $('summary').textContent = !email
+        ? 'Enter an email to see all concerts for a student'
+        : list.length ? 'Student found' : `No concerts recorded for ${email}`;
+      $('list').replaceChildren(list.length ? renderList(list, null) : '');
+    }
+
+    function setMode(mode) {
+      const byProf = mode === 'prof';
+      lastRequest++; // Cancels a request from the other tab.
+      setLoading(false);
+      $('tabs').classList.toggle('second', !byProf);
+      $('legend').hidden = !byProf;
+      $('query').value = '';
+      $('tabProf').setAttribute('aria-pressed', byProf);
+      $('tabStudent').setAttribute('aria-pressed', !byProf);
+      $('profForm').hidden = !byProf;
+      $('studentForm').hidden = byProf;
+      byProf ? showProfessor() : showStudent('');
+    }
+
+    Object.values(PROFESSORS).forEach(p => $('prof').append(new Option(p, p)));
+    $('prof').onchange = loadProfessor;
+    // The filter uses data that is already here, so it needs no loading.
+    $('openOnly').onchange = () => { if ($('list').getAttribute('aria-busy') !== 'true') showProfessor(); };
+    $('profForm').onsubmit = e => e.preventDefault();
+    $('studentForm').onsubmit = e => {
+      e.preventDefault();
+      const email = $('query').value.trim().toLowerCase();
+      load(`Searching for ${email}…`, 1, () => showStudent(email));
+    };
+    $('tabProf').onclick = () => setMode('prof');
+    $('tabStudent').onclick = () => setMode('student');
+    setMode('prof');
+    loadProfessor();
+  </script>
+</body>
+</html>
